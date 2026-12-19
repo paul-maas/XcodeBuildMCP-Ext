@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import * as z from 'zod';
 import type { BuildResultDomainResult } from '../../../types/domain-results.ts';
 import type { StreamingExecutor } from '../../../types/tool-execution.ts';
@@ -23,6 +24,8 @@ import {
 } from '../../../utils/xcodebuild-domain-results.ts';
 import type { BuildInvocationRequest } from '../../../types/domain-fragments.ts';
 import { createBuildInvocationFragment } from '../../../utils/xcodebuild-pipeline.ts';
+import { exportXcresultJson, findResultBundlePath } from '../../../utils/xcresult-json-export.ts';
+import type { XcresultJsonExporter } from '../../../utils/xcresult-json-export.ts';
 
 function createBuildMacOSRequest(params: BuildMacOSParams): BuildInvocationRequest {
   return {
@@ -68,8 +71,30 @@ const buildMacOSSchema = z.preprocess(
 export type BuildMacOSParams = z.infer<typeof buildMacOSSchema>;
 type BuildMacOSResult = BuildResultDomainResult;
 
+/**
+ * A plain build writes no result bundle. When the caller asks for one with
+ * `-resultBundlePath`, its build results are exported next to the log, for a
+ * failed build as well: that is where the errors are.
+ */
+function exportBuildResultsJson(
+  params: BuildMacOSParams,
+  logPath: string,
+  xcresultJsonExporter: XcresultJsonExporter,
+): void {
+  const projectLocation = params.workspacePath ?? params.projectPath;
+  const workingDirectory = projectLocation
+    ? path.dirname(path.resolve(projectLocation))
+    : process.cwd();
+  const xcresultPath = findResultBundlePath(params.extraArgs, workingDirectory);
+  if (!xcresultPath) {
+    return;
+  }
+  xcresultJsonExporter({ xcresultPath, logPath, documents: ['build-results'] });
+}
+
 export function createBuildMacOSExecutor(
   executor: CommandExecutor,
+  xcresultJsonExporter: XcresultJsonExporter = exportXcresultJson,
 ): StreamingExecutor<BuildMacOSParams, BuildMacOSResult> {
   return async (params, ctx) => {
     const configuration = params.configuration ?? 'Debug';
@@ -87,6 +112,8 @@ export function createBuildMacOSExecutor(
       undefined,
       started.pipeline,
     );
+
+    exportBuildResultsJson(params, started.pipeline.logPath, xcresultJsonExporter);
 
     let bundleId: string | undefined;
     if (!buildResult.isError) {
@@ -134,6 +161,7 @@ export function createBuildMacOSExecutor(
 export async function buildMacOSLogic(
   params: BuildMacOSParams,
   executor: CommandExecutor,
+  xcresultJsonExporter?: XcresultJsonExporter,
 ): Promise<void> {
   const ctx = getHandlerContext();
   const invocationRequest = createBuildMacOSRequest(params);
@@ -142,7 +170,7 @@ export async function buildMacOSLogic(
 
   ctx.emit(createBuildInvocationFragment('build-result', 'BUILD', invocationRequest));
   const executionContext = createStreamingExecutionContext(ctx);
-  const executeBuildMacOS = createBuildMacOSExecutor(executor);
+  const executeBuildMacOS = createBuildMacOSExecutor(executor, xcresultJsonExporter);
   const result = await executeBuildMacOS(params, executionContext);
 
   setXcodebuildStructuredOutput(ctx, 'build-result', result);

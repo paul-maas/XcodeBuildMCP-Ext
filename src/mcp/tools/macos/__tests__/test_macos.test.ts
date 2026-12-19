@@ -7,6 +7,7 @@ import {
 } from '../../../../test-utils/mock-executors.ts';
 import { expectPendingBuildResponse, runToolLogic } from '../../../../test-utils/test-helpers.ts';
 import { sessionStore } from '../../../../utils/session-store.ts';
+import type { XcresultJsonExportInput } from '../../../../utils/xcresult-json-export.ts';
 import { schema, handler, testMacosLogic } from '../test_macos.ts';
 
 const mockFs = () =>
@@ -457,6 +458,53 @@ describe('test_macos plugin (unified)', () => {
       );
 
       expect(rmCalls).not.toContain('/tmp/custom-dd');
+    });
+  });
+
+  describe('xcresult JSON export', () => {
+    const bundle = '/tmp/dd/Logs/Test/Test-MyScheme-2026.12.19_10-00-00-+0000.xcresult';
+
+    const runWithStdout = async (stdout: string | null): Promise<XcresultJsonExportInput[]> => {
+      const exports: XcresultJsonExportInput[] = [];
+      const mockExecutor = createMockExecutor({
+        success: true,
+        output: 'Test Suite All Tests passed',
+        onExecute: (_command, _logPrefix, _useShell, opts) => {
+          if (stdout !== null) {
+            opts?.onStdout?.(stdout);
+          }
+        },
+      });
+
+      await runToolLogic(() =>
+        testMacosLogic(
+          { workspacePath: '/path/to/MyProject.xcworkspace', scheme: 'MyScheme' },
+          mockExecutor,
+          mockFs(),
+          (input) => {
+            exports.push(input);
+            return {};
+          },
+        ),
+      );
+
+      return exports;
+    };
+
+    it('exports the test summary and build results next to the log of the run', async () => {
+      const exports = await runWithStdout(
+        `Test session results, code coverage, and logs:\n\t${bundle}\n`,
+      );
+
+      expect(exports).toHaveLength(1);
+      expect(exports[0].xcresultPath).toBe(bundle);
+      expect(exports[0].documents).toEqual(['test-summary', 'build-results']);
+      expect(exports[0].logPath).toMatch(/test_macos_.*\.log$/);
+    });
+
+    it('does not export when xcodebuild reported no result bundle', async () => {
+      expect(await runWithStdout('Testing failed: build error\n')).toEqual([]);
+      expect(await runWithStdout(null)).toEqual([]);
     });
   });
 });

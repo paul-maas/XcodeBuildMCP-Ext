@@ -29,6 +29,7 @@ import {
 } from '../../../utils/xcodebuild-domain-results.ts';
 import type { BuildInvocationRequest } from '../../../types/domain-fragments.ts';
 import { createBuildInvocationFragment } from '../../../utils/xcodebuild-pipeline.ts';
+import type { XcresultJsonExporter } from '../../../utils/xcresult-json-export.ts';
 
 const baseSchemaObject = z.object({
   projectPath: z.string().optional().describe('Path to the .xcodeproj file'),
@@ -110,6 +111,7 @@ export function createTestMacOSExecutor(
   executor: CommandExecutor = getDefaultCommandExecutor(),
   fileSystemExecutor: FileSystemExecutor = getDefaultFileSystemExecutor(),
   prepared?: PreparedTestMacosExecution,
+  xcresultJsonExporter?: XcresultJsonExporter,
 ): StreamingExecutor<TestMacosParams, TestMacosResult> {
   return async (params, ctx) => {
     const resolved = prepared ?? (await prepareTestMacosExecution(params, fileSystemExecutor));
@@ -119,6 +121,8 @@ export function createTestMacOSExecutor(
       target: 'macos',
       request: resolved.invocationRequest,
       fileSystemExecutor,
+      exportXcresultJson: true,
+      xcresultJsonExporter,
     });
 
     return executeTest(
@@ -144,13 +148,19 @@ export async function testMacosLogic(
   params: TestMacosParams,
   executor: CommandExecutor = getDefaultCommandExecutor(),
   fileSystemExecutor: FileSystemExecutor = getDefaultFileSystemExecutor(),
+  xcresultJsonExporter?: XcresultJsonExporter,
 ): Promise<void> {
   const ctx = getHandlerContext();
   const prepared = await prepareTestMacosExecution(params, fileSystemExecutor);
 
   ctx.emit(createBuildInvocationFragment('test-result', 'TEST', prepared.invocationRequest));
   const executionContext = createStreamingExecutionContext(ctx);
-  const executeTestMacOS = createTestMacOSExecutor(executor, fileSystemExecutor, prepared);
+  const executeTestMacOS = createTestMacOSExecutor(
+    executor,
+    fileSystemExecutor,
+    prepared,
+    xcresultJsonExporter,
+  );
   const result = await executeTestMacOS(params, executionContext);
 
   setXcodebuildStructuredOutput(ctx, 'test-result', result);

@@ -10,6 +10,8 @@ import type { XcodePlatform } from './xcode.ts';
 import { executeXcodeBuildCommand } from './build/index.ts';
 import { extractTestResultsFromXcresult } from './xcresult-test-failures.ts';
 import type { XcresultTestCounts } from './xcresult-test-failures.ts';
+import { exportXcresultJson } from './xcresult-json-export.ts';
+import type { XcresultJsonExporter } from './xcresult-json-export.ts';
 
 import { normalizeTestRunnerEnv } from './environment.ts';
 import type { CommandExecutor, CommandExecOptions } from './command.ts';
@@ -42,6 +44,30 @@ function emitXcresultResults(
     pipeline.emitFragment(event);
   }
   return counts;
+}
+
+/**
+ * Writes the test summary and the build results of the run next to its log.
+ * The bundle of a `test` action carries both; after `test-without-building` the
+ * build document only says that no build was requested.
+ */
+function exportXcresultJsonIfRequested(
+  pipeline: ReturnType<typeof createDomainStreamingPipeline>['pipeline'],
+  options: SharedTestExecutorOptions,
+): void {
+  if (!options.exportXcresultJson) {
+    return;
+  }
+  const xcresultPath = pipeline.xcresultPath;
+  if (!xcresultPath) {
+    return;
+  }
+  const exporter = options.xcresultJsonExporter ?? exportXcresultJson;
+  exporter({
+    xcresultPath,
+    logPath: pipeline.logPath,
+    documents: ['test-summary', 'build-results'],
+  });
 }
 
 async function cleanDerivedDataIfRequested(
@@ -106,6 +132,9 @@ export interface SharedTestExecutorOptions {
   target?: BuildTarget;
   request: BuildInvocationRequest;
   fileSystemExecutor?: FileSystemExecutor;
+  /** Write `<log>.test-summary.json` and `<log>.build-results.json` after the run. */
+  exportXcresultJson?: boolean;
+  xcresultJsonExporter?: XcresultJsonExporter;
 }
 
 export function createTestExecutor(
@@ -197,6 +226,7 @@ export function createTestExecutor(
         );
 
         const xcresultCounts = emitXcresultResults(started.pipeline);
+        exportXcresultJsonIfRequested(started.pipeline, options);
 
         return createTestDomainResult({
           started,
@@ -227,6 +257,7 @@ export function createTestExecutor(
       );
 
       const xcresultCounts = emitXcresultResults(started.pipeline);
+      exportXcresultJsonIfRequested(started.pipeline, options);
 
       return createTestDomainResult({
         started,

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Added a structured-results export for macOS runs: after every `test_macos` run that produced a result bundle, two JSON documents are written next to the xcodebuild log — `<log>.test-summary.json` (`xcresulttool get test-results summary`) and `<log>.build-results.json` (`xcresulttool get build-results`), where `<log>` is the reported log path without `.log`. A consumer that can read the log directory but cannot run `xcresulttool` or reach DerivedData (for example a container with the directory mounted read-only) gets test outcomes and build warnings from plain files. `build_macos` writes `<log>.build-results.json` when the caller passes `-resultBundlePath` in `extraArgs`. Tool output and schemas are unchanged, and a failed export never fails the tool call.
+
 ## [2.5.0]
 
 ### Added
