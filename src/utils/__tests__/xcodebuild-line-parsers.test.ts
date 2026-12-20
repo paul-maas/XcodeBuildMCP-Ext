@@ -45,9 +45,9 @@ describe('parseBuildErrorDiagnostic', () => {
     // not a build diagnostic, even when it contains "error:". These flooded
     // diagnostics.errors and bloated the tool response before being excluded.
     const appLog =
-      '2026-04-28 18:18:28.585512+0300 SplitTunnelAlpha[82578:1256254] [HelperManager] XPC connection error: Could not connect';
+      '2026-04-28 15:18:28.585512+0000 MyApp[82578:1256254] [Network] connection error: Could not connect';
     const xcodebuildLog = '2026-04-23 12:00:00.000 xcodebuild[123:456] error: IDE operation failed';
-    const untimestamped = 'SplitTunnelAlpha[82578:1256254] some error: boom';
+    const untimestamped = 'MyApp[82578:1256254] some error: boom';
 
     for (const line of [appLog, xcodebuildLog, untimestamped]) {
       expect(isBuildErrorDiagnosticLine(line)).toBe(false);

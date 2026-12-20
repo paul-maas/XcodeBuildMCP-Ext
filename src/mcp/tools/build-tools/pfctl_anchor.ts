@@ -15,9 +15,9 @@ const pfctlBaseSchema = z.object({
     .min(1)
     .regex(
       /^[a-zA-Z0-9._-]+(?:\/[a-zA-Z0-9._-]+)*$/,
-      'anchorName must match [a-zA-Z0-9._-] segments separated by / (e.g. "com.splitTunnel" or "com.splitTunnel/bypass")',
+      'anchorName must match [a-zA-Z0-9._-] segments separated by / (e.g. "com.example.app" or "com.example.app/rules")',
     )
-    .describe('PF anchor name (e.g. "com.splitTunnel" or "com.splitTunnel/bypass")'),
+    .describe('PF anchor name (e.g. "com.example.app" or "com.example.app/rules")'),
   action: z
     .enum(['show-rules', 'show-all', 'test-syntax'])
     .describe('Action: show-rules (-sr), show-all (-sa), or test-syntax (-n -f)'),

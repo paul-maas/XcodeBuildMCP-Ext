@@ -25,14 +25,14 @@ describe('pfctl_anchor tool', () => {
     it('should accept valid anchorName', () => {
       const schemaObj = z.object(schema);
       expect(
-        schemaObj.safeParse({ anchorName: 'com.splitTunnel', action: 'show-rules' }).success,
+        schemaObj.safeParse({ anchorName: 'com.example.app', action: 'show-rules' }).success,
       ).toBe(true);
     });
 
     it('should accept nested anchor name with slash', () => {
       const schemaObj = z.object(schema);
       expect(
-        schemaObj.safeParse({ anchorName: 'com.splitTunnel/bypass', action: 'show-rules' }).success,
+        schemaObj.safeParse({ anchorName: 'com.example.app/rules', action: 'show-rules' }).success,
       ).toBe(true);
     });
 
@@ -242,10 +242,10 @@ describe('pfctl_anchor tool', () => {
       });
 
       await runToolLogic(() =>
-        pfctlLogic({ anchorName: 'com.splitTunnel', action: 'show-rules' }, mockExecutor),
+        pfctlLogic({ anchorName: 'com.example.app', action: 'show-rules' }, mockExecutor),
       );
 
-      expect(capturedCommand).toEqual(['sudo', '-n', 'pfctl', '-a', 'com.splitTunnel', '-sr']);
+      expect(capturedCommand).toEqual(['sudo', '-n', 'pfctl', '-a', 'com.example.app', '-sr']);
     });
   });
 });
